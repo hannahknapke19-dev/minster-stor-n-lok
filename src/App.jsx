@@ -30,7 +30,9 @@ export default function App() {
   }, [page]);
 
   // Start at the top after signing in or out.
-  useEffect(() => window.scrollTo({ top: 0, behavior: "instant" }), [auth.ownerSignedIn, auth.tenantEmail]);
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [auth.ownerSignedIn, auth.tenantEmail]);
 
   const notify = useCallback((msg) => {
     setToast(msg);
