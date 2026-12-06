@@ -5,12 +5,13 @@ import {
 import Modal from "../components/Modal";
 import StatusBadge from "../components/StatusBadge";
 import UnitFootprint from "../components/UnitFootprint";
+import PasswordField from "../components/PasswordField";
 import { BUSINESS, PHOTOS } from "../business";
 import {
   SETTINGS, SIZES, addDays, fmtDate, iso, makeRental, money, rentalForUnit, syncInvoices, today, unitLabel,
 } from "../billing";
 
-export default function RentUnits({ store, notify, onRented }) {
+export default function RentUnits({ store, auth, notify, onRented }) {
   const { db, update } = store;
   const [size, setSize] = useState("");
   const [availOnly, setAvailOnly] = useState(true);
@@ -35,16 +36,27 @@ export default function RentUnits({ store, notify, onRented }) {
     unitsRef.current?.scrollIntoView({ behavior: "smooth" });
   };
 
-  function handleRent(details) {
+  // Returns an error message to show in the form, or nothing on success.
+  async function handleRent({ password, ...details }) {
     if (rentalForUnit(db, renting.id)) {
       notify("Sorry, that unit was just rented.");
       setRenting(null);
       return;
     }
+    if (auth.tenantEmail) {
+      details.email = auth.tenantEmail;
+    } else {
+      const email = details.email.toLowerCase().trim();
+      if (db.rentals.some((r) => r.email === email)) {
+        return "That email already has an account. Sign in on My Account first, then come back to rent another unit.";
+      }
+      const res = await auth.createTenantPassword(email, password);
+      if (!res.ok) return res.error;
+    }
     update((d) => d.rentals.push(makeRental(renting, details)));
     notify(`Unit ${renting.id} is yours! Here's your payment schedule.`);
     setRenting(null);
-    onRented(details.email);
+    onRented();
   }
 
   return (
@@ -255,14 +267,18 @@ export default function RentUnits({ store, notify, onRented }) {
         </div>
       </section>
 
-      {renting && <RentDialog unit={renting} onCancel={() => setRenting(null)} onConfirm={handleRent} />}
+      {renting && <RentDialog unit={renting} signedInEmail={auth.tenantEmail} onCancel={() => setRenting(null)} onConfirm={handleRent} />}
     </>
   );
 }
 
-function RentDialog({ unit, onCancel, onConfirm }) {
+function RentDialog({ unit, signedInEmail, onCancel, onConfirm }) {
   const t = today();
-  const [form, setForm] = useState({ name: "", email: "", phone: "", start: iso(t), autopay: false });
+  const [form, setForm] = useState({ name: "", email: signedInEmail, phone: "", start: iso(t), autopay: false });
+  const [password, setPassword] = useState("");
+  const [confirmPw, setConfirmPw] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
 
   const quote = makeRental(unit, { name: "", start: form.start || iso(t) });
@@ -278,16 +294,32 @@ function RentDialog({ unit, onCancel, onConfirm }) {
     >
       <form
         className="stack"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          onConfirm({ ...form, name: form.name.trim(), phone: form.phone.trim() });
+          if (!signedInEmail && password !== confirmPw) return setError("The two passwords don't match.");
+          setBusy(true);
+          const problem = await onConfirm({ ...form, name: form.name.trim(), phone: form.phone.trim(), password });
+          setBusy(false);
+          setError(problem || "");
         }}
       >
+        {error && <p className="error" role="alert">{error}</p>}
         <label className="field">Full name<input required autoComplete="name" value={form.name} onChange={set("name")} /></label>
         <div className="grid-2">
-          <label className="field">Email<input type="email" required autoComplete="email" value={form.email} onChange={set("email")} /></label>
+          <label className="field">
+            Email
+            <input type="email" required autoComplete="username" value={form.email} onChange={set("email")} readOnly={!!signedInEmail} />
+          </label>
           <label className="field">Phone<input type="tel" required autoComplete="tel" value={form.phone} onChange={set("phone")} /></label>
         </div>
+        {signedInEmail ? (
+          <p className="field-hint">Signed in as {signedInEmail}. This unit will be added to your account.</p>
+        ) : (
+          <div className="grid-2">
+            <PasswordField label="Create a password" value={password} onChange={setPassword} isNew hint="At least 8 characters. You'll use it to pay your bill." />
+            <PasswordField label="Confirm password" value={confirmPw} onChange={setConfirmPw} isNew />
+          </div>
+        )}
         <label className="field">
           Move-in date
           <input type="date" required min={iso(t)} max={iso(addDays(t, 60))} value={form.start} onChange={set("start")} />
@@ -306,7 +338,7 @@ function RentDialog({ unit, onCancel, onConfirm }) {
 
         <div className="modal-foot">
           <button type="button" className="btn btn-secondary" onClick={onCancel}>Cancel</button>
-          <button className="btn btn-accent">Reserve &amp; sign lease</button>
+          <button className="btn btn-accent" disabled={busy}>{busy ? "Saving…" : <>Reserve &amp; sign lease</>}</button>
         </div>
       </form>
     </Modal>
