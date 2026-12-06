@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { AlertTriangle, CircleCheck, Clock, CreditCard, LogOut, Mail, Warehouse } from "lucide-react";
 import StatusBadge from "../components/StatusBadge";
 import { PageHero } from "../components/Layout";
@@ -7,30 +6,20 @@ import {
   nextUpcoming, parse, payInvoice, round2, today, unitLabel,
 } from "../billing";
 
-export default function Account({ store, notify, email, setEmail }) {
+export default function Account({ store, auth, notify, email }) {
   const { db, update, updateRental } = store;
-  const [input, setInput] = useState("");
-  const mine = email ? db.rentals.filter((r) => r.email === email) : [];
+  const mine = db.rentals.filter((r) => r.email === email);
+  const signOut = <button className="btn btn-outline-light btn-sm" onClick={() => auth.signOut("tenant")}><LogOut /> Sign out</button>;
 
   if (!mine.length) {
     return (
       <>
-        <PageHero eyebrow="Tenant portal" title="My Account" subtitle="View your units, payment history, and pay your bill online." />
+        <PageHero eyebrow="Tenant portal" title="My Account" subtitle={email}>{signOut}</PageHero>
         <div className="container page-body">
           <div className="card login-card">
             <div className="icon-circle"><Mail /></div>
-            <h2>Sign in to your account</h2>
-            <p className="muted" style={{ marginBottom: 20 }}>
-              Enter the email address you used when you rented. Demo: <code>demo@example.com</code>
-            </p>
-            {email && <p className="error" style={{ marginBottom: 16 }}>We couldn&apos;t find any rentals for {email}.</p>}
-            <form className="stack" onSubmit={(e) => { e.preventDefault(); setEmail(input); }}>
-              <label className="field">
-                Email address
-                <input type="email" required autoComplete="email" placeholder="you@example.com" value={input} onChange={(e) => setInput(e.target.value)} />
-              </label>
-              <button className="btn btn-block">Continue</button>
-            </form>
+            <h2>No rentals on this account</h2>
+            <p className="muted">We couldn&apos;t find any units rented under {email}. Rent a unit, or call the office if this looks wrong.</p>
           </div>
         </div>
       </>
@@ -54,7 +43,7 @@ export default function Account({ store, notify, email, setEmail }) {
   return (
     <>
       <PageHero eyebrow="Tenant portal" title={`Welcome back, ${mine[0].name.split(" ")[0]}`} subtitle={email}>
-        <button className="btn btn-outline-light btn-sm" onClick={() => setEmail("")}><LogOut /> Sign out</button>
+        {signOut}
       </PageHero>
       <div className="container page-body">
         <div className={`balance ${tone}`}>

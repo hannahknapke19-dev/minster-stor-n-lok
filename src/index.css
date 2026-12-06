@@ -485,3 +485,13 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--navy-800);
   .toolbar-right { padding: 4px 6px; }
   .balance-amt { font-size: 1.9rem; }
 }
+
+/* ---------- Sign-in ---------- */
+.password-input { position: relative; display: block; }
+.password-input input { width: 100%; padding-right: 44px; }
+.password-toggle { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 8px; color: var(--gray-500); cursor: pointer; border-radius: var(--radius-sm); display: grid; place-items: center; }
+.password-toggle:hover { color: var(--gray-700); }
+.password-toggle svg { width: 18px; height: 18px; }
+.link-btn { background: none; border: 0; padding: 0; color: var(--orange-600); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.login-alt { margin-top: 18px; font-size: .88rem; color: var(--gray-500); text-align: center; }
+.login-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.8rem; font-weight: 700; letter-spacing: .12em; text-align: center; padding: 18px; border-radius: var(--radius-sm); background: var(--orange-50); color: var(--gray-900); user-select: all; }

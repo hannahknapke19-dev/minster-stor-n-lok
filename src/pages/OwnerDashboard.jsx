@@ -1,14 +1,16 @@
 import { useState } from "react";
 import {
-  AlertTriangle, CircleCheck, DollarSign, Gauge, LogOut, Pencil, Plus, Search, TrendingUp, Users, Wallet, Warehouse,
+  AlertTriangle, CircleCheck, DollarSign, Gauge, KeyRound, LockKeyhole, LogOut, Pencil, Plus, Search, TrendingUp, Users, Wallet, Warehouse,
 } from "lucide-react";
 import StatusBadge from "../components/StatusBadge";
 import TenantDialog from "../components/TenantDialog";
+import Modal from "../components/Modal";
+import { ChangeOwnerPassword } from "../components/SignIn";
 import { PageHero } from "../components/Layout";
 import {
   activeRentals, balanceDue, changeRent, currentPeriod, endRental, fmtDate, fmtMonth, invoiceStatus, invoiceTotal,
   iso, makeRental, markMonthsAlreadyPaid, money, monthsBehind, monthsPaid, nextUpcoming, paidThrough, parse,
-  recordMonthPayment, rentalForUnit, round2, today, unitLabel,
+  recordMonthPayment, rentalForUnit, round2, seedData, today, unitLabel,
 } from "../billing";
 
 const initials = (name) => name.split(/\s+/).map((p) => p[0]).slice(0, 2).join("").toUpperCase();
@@ -37,9 +39,11 @@ function Stat({ label, value, sub, icon: Icon, tone, children }) {
   );
 }
 
-export default function OwnerDashboard({ store, notify }) {
+export default function OwnerDashboard({ store, auth, notify }) {
   const { db, update, updateRental, restoreSample, clearAll } = store;
   const [adding, setAdding] = useState(false);
+  const [loginCode, setLoginCode] = useState(null); // { name, email, code }
+  const [changingPassword, setChangingPassword] = useState(false);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("tenants");
 
@@ -73,7 +77,7 @@ export default function OwnerDashboard({ store, notify }) {
     });
     setAdding(false);
     setTab("tenants");
-    notify(`${f.name} added to unit ${f.unitId}.`);
+    notify(`${f.name} added to unit ${f.unitId}.${f.email ? " Use the key button to give them a login code." : ""}`);
   }
 
   function recordPayment(r) {
@@ -83,6 +87,26 @@ export default function OwnerDashboard({ store, notify }) {
     if (!confirm(`Record a ${money(inv.amount + inv.lateFee)} payment from ${r.name} for ${fmtMonth(inv.period)}?`)) return;
     updateRental(r.id, (x) => recordMonthPayment(x));
     notify(`Payment recorded. ${r.name} is paid through ${fmtMonth(inv.period)}.`);
+  }
+
+  async function giveLoginCode(r) {
+    if (!r.email) return notify(`Add an email for ${r.name} first. Their email is their sign-in name.`);
+    const reset = auth.tenantHasPassword(r.email);
+    if (reset && !confirm(`${r.name} already has a password. Create a code so they can choose a new one? Their current password keeps working until they use it.`)) return;
+    const code = await auth.createLoginCode(r.email);
+    setLoginCode({ name: r.name, email: r.email, code });
+  }
+
+  function startFresh() {
+    if (!confirm("Remove ALL tenants and start with an empty list?")) return;
+    clearAll();
+    auth.resetTenants([], false);
+  }
+
+  function loadSample() {
+    if (!confirm("Erase everything and load the sample tenants?")) return;
+    restoreSample();
+    auth.resetTenants(seedData().rentals.map((r) => r.email), true);
   }
 
   function editRent(r) {
@@ -108,13 +132,11 @@ export default function OwnerDashboard({ store, notify }) {
         subtitle={`Today is ${t.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}`}
       >
         <div className="row">
-          <button className="btn btn-outline-light btn-sm" onClick={() => confirm("Remove ALL tenants and start with an empty list?") && clearAll()}>
-            Start fresh
-          </button>
-          <button className="btn btn-outline-light btn-sm" onClick={() => confirm("Erase everything and load the sample tenants?") && restoreSample()}>
-            Load sample data
-          </button>
+          <button className="btn btn-outline-light btn-sm" onClick={startFresh}>Start fresh</button>
+          <button className="btn btn-outline-light btn-sm" onClick={loadSample}>Load sample data</button>
           <button className="btn btn-accent btn-sm" onClick={() => setAdding(true)}><Plus /> Add tenant</button>
+          <button className="btn btn-outline-light btn-sm btn-icon" title="Change owner password" aria-label="Change owner password" onClick={() => setChangingPassword(true)}><LockKeyhole /></button>
+          <button className="btn btn-outline-light btn-sm" onClick={() => auth.signOut("owner")}><LogOut /> Sign out</button>
         </div>
       </PageHero>
 
@@ -199,6 +221,7 @@ export default function OwnerDashboard({ store, notify }) {
                             <td>
                               <div className="actions">
                                 <button className="btn btn-sm" onClick={() => recordPayment(r)}><Plus /> Payment</button>
+                                <button className="btn btn-ghost btn-sm btn-icon" title="Give login code" aria-label={`Give a login code to ${r.name}`} onClick={() => giveLoginCode(r)}><KeyRound /></button>
                                 <button className="btn btn-ghost btn-sm btn-icon" title="Edit rent" aria-label={`Edit rent for ${r.name}`} onClick={() => editRent(r)}><Pencil /></button>
                                 <button className="btn btn-danger-ghost btn-sm btn-icon" title="Move out" aria-label={`Move out ${r.name}`} onClick={() => moveOut(r)}><LogOut /></button>
                               </div>
@@ -279,6 +302,26 @@ export default function OwnerDashboard({ store, notify }) {
       </div>
 
       {adding && <TenantDialog db={db} onCancel={() => setAdding(false)} onSave={addTenant} />}
+
+      {loginCode && (
+        <Modal title={`Login code for ${loginCode.name}`} subtitle={loginCode.email} onClose={() => setLoginCode(null)}>
+          <div className="stack">
+            <div className="login-code" aria-label="Login code">{loginCode.code}</div>
+            <p className="muted">
+              Give this code to {loginCode.name.split(" ")[0]} by phone or in person. On <b>My Account</b> they choose
+              <b> Use a login code</b>, enter it with their email, and pick a password. It works once and expires in 3 days.
+              This is the only time it&apos;s shown.
+            </p>
+            <div className="modal-foot"><button className="btn" onClick={() => setLoginCode(null)}>Done</button></div>
+          </div>
+        </Modal>
+      )}
+
+      {changingPassword && (
+        <Modal title="Change owner password" onClose={() => setChangingPassword(false)}>
+          <ChangeOwnerPassword auth={auth} onDone={(ok) => { setChangingPassword(false); if (ok === true) notify("Owner password changed."); }} />
+        </Modal>
+      )}
     </>
   );
 }
