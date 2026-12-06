@@ -440,6 +440,12 @@ input[type=checkbox] { width: 17px; height: 17px; accent-color: var(--navy-800);
   animation: rise .2s ease-out; max-width: calc(100vw - 32px);
 }
 .toast svg { width: 18px; color: var(--orange-500); flex: none; }
+.sync-banner {
+  display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 24px; background: var(--orange-50); color: var(--gray-700); font-size: .88rem;
+  border-bottom: 1px solid var(--gray-200); text-align: center;
+}
+.sync-banner svg { width: 18px; color: var(--orange-600); flex: none; }
 
 /* ---------- Footer ---------- */
 .site-footer { background: var(--navy-950); color: #93a3bd; padding: 56px 0 28px; font-size: .9rem; border-top: 3px solid var(--orange-500); }

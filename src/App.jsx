@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CircleCheck } from "lucide-react";
+import { CircleCheck, CloudOff } from "lucide-react";
 import { useStore } from "./useStore";
 import { Footer, Header } from "./components/Layout";
 import { PAGES } from "./business";
@@ -45,6 +45,13 @@ export default function App() {
   return (
     <>
       <Header page={page} />
+      {store.sync === "offline" && (
+        <div className="sync-banner" role="status">
+          <CloudOff />
+          <span>Can't reach the server. Changes are saved on this device and will sync when the connection is back.</span>
+          <button className="btn btn-secondary btn-sm" onClick={store.refresh}>Try again</button>
+        </div>
+      )}
       <main>
         {page === "units" && <RentUnits {...shared} onRented={(e) => { setEmail(e); location.hash = "account"; }} />}
         {page === "account" && <Account {...shared} email={email} setEmail={setEmail} />}
